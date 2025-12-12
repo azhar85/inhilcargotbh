@@ -45,11 +45,11 @@ export default function Navbar() {
              }
            `}</style>
                     {['Layanan', 'Keunggulan', 'Testimoni'].map((item) => (
-                        <Link key={item} href={`#${item.toLowerCase()}`} className="nav-link" style={{ fontWeight: 500 }}>
+                        <Link key={item} href={`/#${item.toLowerCase()}`} className="nav-link" style={{ fontWeight: 500 }}>
                             {item}
                         </Link>
                     ))}
-                    <Link href="#kontak" className="btn btn-primary" style={{ padding: '8px 20px', fontSize: '0.9rem' }}>
+                    <Link href="/#kontak" className="btn btn-primary" style={{ padding: '8px 20px', fontSize: '0.9rem' }}>
                         Hubungi Kami
                     </Link>
                 </div>
@@ -75,13 +75,13 @@ export default function Navbar() {
                         textAlign: 'center'
                     }}>
                         {['Layanan', 'Keunggulan', 'Testimoni', 'Kontak'].map((item) => (
-                            <Link key={item} href={`#${item.toLowerCase()}`} onClick={() => setIsOpen(false)} style={{ fontSize: '1.1rem', color: 'var(--text-light)' }}>
+                            <Link key={item} href={`/#${item.toLowerCase()}`} onClick={() => setIsOpen(false)} style={{ fontSize: '1.1rem', color: 'var(--text-light)' }}>
                                 {item}
                             </Link>
                         ))}
                     </div>
                 )}
             </div>
-        </nav>
+        </nav >
     );
 }
