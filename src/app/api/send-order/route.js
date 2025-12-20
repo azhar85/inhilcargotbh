@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 export async function POST(request) {
     try {
         const body = await request.json();
-        const { name, phone, fleet, route, labor, details } = body;
+        const { name, phone, fleet, pickupLocation, deliveryLocation, labor, details, estimatedPrice } = body;
 
         // Basic validation
         if (!name || !phone) {
@@ -19,9 +19,12 @@ export async function POST(request) {
 *Nama*: ${name}
 *No HP*: ${phone}
 *Armada*: ${fleet === 'pickup' ? 'PICKUP' : 'VIAR (Roda 3)'}
-*Rute*: ${route}
+*Lokasi Jemput*: ${pickupLocation}
+*Lokasi Antar*: ${deliveryLocation}
 *Tenaga Kerja*: ${labor}
 *Detail Barang*: ${details || '-'}
+
+*Estimasi Harga*: ${estimatedPrice || '-'}
 
 Mohon segera diproses. Terima kasih.`;
 
@@ -34,7 +37,7 @@ Mohon segera diproses. Terima kasih.`;
         formData.append('message', message);
         // formData.append('url', ''); // Optional: Add if needed
         // formData.append('filename', ''); // Optional: Add if needed
-        
+
         const response = await fetch('https://api.fonnte.com/send', {
             method: 'POST',
             headers: {
@@ -46,10 +49,10 @@ Mohon segera diproses. Terima kasih.`;
         const result = await response.json();
 
         if (result.status) {
-             return NextResponse.json({ success: true, daa: result });
+            return NextResponse.json({ success: true, daa: result });
         } else {
-             console.error('Foonte Error:', result);
-             return NextResponse.json(
+            console.error('Foonte Error:', result);
+            return NextResponse.json(
                 { success: false, message: result.reason || 'Gagal mengirim pesan' },
                 { status: 500 }
             );

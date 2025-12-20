@@ -7,11 +7,22 @@ import { PRICING_DATA } from '@/data/pricing';
 import { Truck, Users, MapPin, Send } from 'lucide-react';
 
 export default function OrderPage() {
+    const LOCATIONS = [
+        'Tembilahan',
+        'Tempuling',
+        'Rumbai',
+        'Kempas',
+        'INHU (Rengat & Sekitar)',
+        'Teluk Pinang',
+        'Pekanbaru'
+    ];
+
     const [formData, setFormData] = useState({
         name: '',
         phone: '',
-        fleet: 'pickup',
-        route: 'Dalam Kota Tembilahan',
+        fleet: 'viar',
+        pickupLocation: 'Tembilahan',
+        deliveryLocation: 'Tembilahan',
         labor: 'Muat bongkar sendiri',
         details: ''
     });
@@ -19,9 +30,82 @@ export default function OrderPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [showSuccess, setShowSuccess] = useState(false);
 
+    // Helper to parse price string to number
+    const parsePrice = (priceStr) => {
+        if (!priceStr || priceStr === '-') return 0;
+        return parseInt(priceStr.replace(/[^0-9]/g, '')) || 0;
+    };
+
+    // Helper to format number to IDR currency
+    const formatCurrency = (num) => {
+        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
+    };
+
+    const calculateEstimation = () => {
+        const { fleet, pickupLocation, deliveryLocation, labor } = formData;
+        const fleetData = PRICING_DATA[fleet];
+
+        let baseRangeStr = '-';
+
+        // 1. Determine Route Price
+        if (pickupLocation === deliveryLocation) {
+            // Assume strict "Dalam Kota Tembilahan" logic for same location if it's Tembilahan
+            // For other same-locations, we might default to same price OR 'Hubungi Admin'
+            // For now, let's map ANY same-location to the "Dalam Kota Tembilahan" price as a baseline
+            const localRoute = fleetData.routes.find(r => r.name.toLowerCase().includes('dalam kota'));
+            if (localRoute) baseRangeStr = localRoute.range;
+        } else {
+            // Check for Route X - Y or Y - X
+            // The data format is "Tembilahan – Tempuling"
+            const routeName1 = `${pickupLocation} – ${deliveryLocation}`;
+            const routeName2 = `${deliveryLocation} – ${pickupLocation}`;
+
+            const foundRoute = fleetData.routes.find(r =>
+                r.name === routeName1 || r.name === routeName2
+            );
+
+            if (foundRoute) {
+                baseRangeStr = foundRoute.range;
+            } else {
+                // If one is Tembilahan, we might find it partially? 
+                // The data is consistent with "Tembilahan – [Location]" format.
+                // If we are doing Tempuling -> Kempas, likely return undefined (-)
+            }
+        }
+
+        if (baseRangeStr === '-') return { text: 'Hubungi Admin', min: 0, max: 0 };
+
+        // 2. Parse Range
+        const parts = baseRangeStr.split('–').map(s => s.trim());
+        let minPrice = parsePrice(parts[0]);
+        let maxPrice = parsePrice(parts[1]);
+
+        // 3. Add Labor Cost
+        const laborItem = PRICING_DATA.labor.find(l => l.name === labor);
+        const laborCost = laborItem ? parsePrice(laborItem.price) : 0;
+
+        minPrice += laborCost;
+        maxPrice += laborCost;
+
+        return {
+            text: `${formatCurrency(minPrice)} – ${formatCurrency(maxPrice)}`,
+            min: minPrice,
+            max: maxPrice,
+            base: baseRangeStr,
+            labor: laborCost
+        };
+    };
+
+    const estimation = calculateEstimation();
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setIsLoading(true);
+
+        const payload = {
+            ...formData,
+            estimatedPrice: estimation.text
+        };
 
         try {
             const response = await fetch('/api/send-order', {
@@ -29,7 +113,7 @@ export default function OrderPage() {
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify(formData),
+                body: JSON.stringify(payload),
             });
 
             const result = await response.json();
@@ -48,9 +132,6 @@ export default function OrderPage() {
         }
     };
 
-    const currentRoutes = PRICING_DATA[formData.fleet].routes;
-    const currentPrice = currentRoutes.find(r => r.name === formData.route)?.range || '-';
-
     return (
         <main className="main-wrapper">
             <Navbar />
@@ -61,7 +142,7 @@ export default function OrderPage() {
                     <p className="text-center section-subtitle">Lengkapi data di bawah ini untuk pemesanan cepat via WhatsApp</p>
                 </header>
 
-                <div className="order-grid">
+                <div className="order-grid center-grid">
 
                     {/* Order Form */}
                     <div className="glass form-card">
@@ -96,7 +177,7 @@ export default function OrderPage() {
                                         <Truck size={18} className="icon" />
                                         <select
                                             value={formData.fleet}
-                                            onChange={e => setFormData({ ...formData, fleet: e.target.value, route: PRICING_DATA[e.target.value].routes[0].name })}
+                                            onChange={e => setFormData({ ...formData, fleet: e.target.value })}
                                         >
                                             <option value="pickup">PICKUP</option>
                                             <option value="viar">VIAR (Roda 3)</option>
@@ -113,35 +194,54 @@ export default function OrderPage() {
                                             onChange={e => setFormData({ ...formData, labor: e.target.value })}
                                         >
                                             {PRICING_DATA.labor.map((l, i) => (
-                                                <option key={i} value={l.name}>{l.name}</option>
+                                                <option key={i} value={l.name}>{l.name} {l.price !== 'Rp 0' ? `(+${l.price})` : ''}</option>
                                             ))}
                                         </select>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="form-group">
-                                <label>Rute Pengiriman</label>
-                                <div className="select-wrapper">
-                                    <MapPin size={18} className="icon" />
-                                    <select
-                                        value={formData.route}
-                                        onChange={e => setFormData({ ...formData, route: e.target.value })}
-                                    >
-                                        {currentRoutes.map((r, i) => (
-                                            <option key={i} value={r.name}>{r.name}</option>
-                                        ))}
-                                    </select>
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label>Lokasi Jemput</label>
+                                    <div className="select-wrapper">
+                                        <MapPin size={18} className="icon" />
+                                        <select
+                                            value={formData.pickupLocation}
+                                            onChange={e => setFormData({ ...formData, pickupLocation: e.target.value })}
+                                        >
+                                            {LOCATIONS.map((loc, i) => (
+                                                <option key={i} value={loc}>{loc}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label>Lokasi Antar</label>
+                                    <div className="select-wrapper">
+                                        <MapPin size={18} className="icon" />
+                                        <select
+                                            value={formData.deliveryLocation}
+                                            onChange={e => setFormData({ ...formData, deliveryLocation: e.target.value })}
+                                        >
+                                            {LOCATIONS.map((loc, i) => (
+                                                <option key={i} value={loc}>{loc}</option>
+                                            ))}
+                                        </select>
+                                    </div>
                                 </div>
                             </div>
 
                             {/* Price Estimate Highlight */}
                             <div className="price-estimate">
                                 <div className="estimate-header">
-                                    <span className="estimate-label">Estimasi Harga Rute:</span>
-                                    <span className="estimate-value">{currentPrice}</span>
+                                    <span className="estimate-label">Estimasi Harga Total:</span>
+                                    <span className="estimate-value">{estimation.text}</span>
                                 </div>
-                                <p className="estimate-note">*Harga belum termasuk jasa angkut (jika ada)</p>
+                                <p className="estimate-note">
+                                    *Harga sudah termasuk estimasi jasa angkut (jika dipilih)
+                                </p>
                             </div>
 
                             <div className="form-group">
@@ -171,40 +271,6 @@ export default function OrderPage() {
                         </form>
                     </div>
 
-                    {/* Pricing Info */}
-                    <div className="pricing-info">
-                        <h3>Daftar Harga Lengkap</h3>
-
-                        <div className="pricing-groups">
-                            {/* Fleet Prices */}
-                            <div className="pricing-group">
-                                <h4>{PRICING_DATA[formData.fleet].name}</h4>
-                                <div className="price-list">
-                                    {currentRoutes.map((r, i) => (
-                                        <div key={i} className="price-item">
-                                            <span className="route-name">{r.name}</span>
-                                            <span className="route-price">{r.range}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Labor Prices */}
-                            <div className="pricing-group">
-                                <h4>Biaya Tenaga Kerja</h4>
-                                <div className="price-list">
-                                    {PRICING_DATA.labor.map((l, i) => (
-                                        <div key={i} className="price-item">
-                                            <span className="work-name">{l.name}</span>
-                                            <span className="work-price">{l.price}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
-
                 </div>
 
                 {/* Success Modal */}
@@ -230,7 +296,7 @@ export default function OrderPage() {
                 }
                 .page-container {
                     padding-top: 120px;
-                    max-width: 1200px;
+                    max-width: 1000px; /* Reduced from 1200px since we removed the sidebar info */
                     margin: 0 auto;
                     padding-left: 24px;
                     padding-right: 24px;
@@ -249,15 +315,21 @@ export default function OrderPage() {
                 }
                 .order-grid {
                     display: grid;
-                    grid-template-columns: 1.2fr 0.8fr;
+                    grid-template-columns: 1fr;
                     gap: 4rem;
                     align-items: start;
+                }
+                .center-grid {
+                    display: flex;
+                    justify-content: center;
                 }
                 .form-card {
                     padding: 32px;
                     border-radius: 16px;
                     height: fit-content;
                     border: 1px solid rgba(255,255,255,0.05);
+                    width: 100%;
+                    max-width: 700px; /* Make form wider since it's standalone */
                 }
                 .order-form {
                     display: flex;
@@ -348,49 +420,6 @@ export default function OrderPage() {
                     margin-top: 8px;
                 }
                 
-                /* Pricing Info Styles */
-                .pricing-info h3 {
-                    margin-bottom: 24px;
-                    font-size: 1.5rem;
-                }
-                .pricing-groups {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 32px;
-                }
-                .pricing-group h4 {
-                    color: var(--accent);
-                    margin-bottom: 16px;
-                    font-size: 1.1rem;
-                    border-bottom: 2px solid rgba(251, 191, 36, 0.2);
-                    padding-bottom: 8px;
-                    display: inline-block;
-                }
-                .price-list {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 12px;
-                }
-                .price-item {
-                    display: flex;
-                    justify-content: space-between;
-                    padding: 14px;
-                    background: rgba(255,255,255,0.02);
-                    border-radius: 8px;
-                    transition: background 0.2s;
-                }
-                .price-item:hover {
-                    background: rgba(255,255,255,0.05);
-                }
-                .route-name, .work-name {
-                    color: var(--text-light);
-                    font-size: 0.95rem;
-                }
-                .route-price, .work-price {
-                    font-weight: 600;
-                    color: var(--white);
-                }
-
                 /* Modal Styles */
                 .modal-overlay {
                     position: fixed;
@@ -448,10 +477,6 @@ export default function OrderPage() {
                     .order-grid {
                         grid-template-columns: 1fr; /* Stack vertically on tablet/mobile */
                         gap: 3rem;
-                    }
-                    .pricing-info {
-                        padding-top: 2rem;
-                        border-top: 1px solid rgba(255,255,255,0.1);
                     }
                 }
 
