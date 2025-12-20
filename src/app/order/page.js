@@ -17,6 +17,7 @@ export default function OrderPage() {
     });
 
     const [isLoading, setIsLoading] = useState(false);
+    const [showSuccess, setShowSuccess] = useState(false);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -34,9 +35,7 @@ export default function OrderPage() {
             const result = await response.json();
 
             if (result.success) {
-                alert('Pesanan berhasil dikirim! Admin kami akan segera menghubungi Anda.');
-                // Create a clean reset while keeping some preferences if desired, or reset all.
-                // Resetting details only for now to make it easy to re-order if needed, or full reset:
+                setShowSuccess(true);
                 setFormData(prev => ({ ...prev, details: '' }));
             } else {
                 alert('Gagal mengirim pesanan: ' + (result.message || 'Unknown error'));
@@ -207,6 +206,20 @@ export default function OrderPage() {
                     </div>
 
                 </div>
+
+                {/* Success Modal */}
+                {showSuccess && (
+                    <div className="modal-overlay">
+                        <div className="modal-content glass">
+                            <div className="modal-icon-wrapper">
+                                <div className="modal-icon">✓</div>
+                            </div>
+                            <h2>Pesanan Terkirim!</h2>
+                            <p>Data pesanan Anda telah berhasil dikirim ke Admin. Kami akan segera menghubungi nomor WhatsApp Anda untuk konfirmasi selanjutnya.</p>
+                            <button className="btn btn-solid" onClick={() => setShowSuccess(false)}>Tutup</button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <style jsx>{`
@@ -376,6 +389,59 @@ export default function OrderPage() {
                 .route-price, .work-price {
                     font-weight: 600;
                     color: var(--white);
+                }
+
+                /* Modal Styles */
+                .modal-overlay {
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(0,0,0,0.8);
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    z-index: 1000;
+                    padding: 20px;
+                }
+                .modal-content {
+                    background: var(--card-bg); /* Fallback */
+                    padding: 40px;
+                    border-radius: 20px;
+                    text-align: center;
+                    max-width: 400px;
+                    width: 100%;
+                    border: 1px solid rgba(255,255,255,0.1);
+                    animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+                }
+                .modal-icon-wrapper {
+                    width: 70px;
+                    height: 70px;
+                    background: rgba(251, 191, 36, 0.1); /* Accent color dim */
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    margin: 0 auto 24px;
+                }
+                .modal-icon {
+                    font-size: 32px;
+                    color: var(--accent);
+                }
+                .modal-content h2 {
+                    font-size: 1.5rem;
+                    margin-bottom: 12px;
+                    color: white;
+                }
+                .modal-content p {
+                    color: var(--text-dim);
+                    margin-bottom: 24px;
+                    line-height: 1.5;
+                }
+                @keyframes popIn {
+                    from { transform: scale(0.8); opacity: 0; }
+                    to { transform: scale(1); opacity: 1; }
                 }
 
                 @media (max-width: 1024px) {
