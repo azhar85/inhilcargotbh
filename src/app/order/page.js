@@ -16,11 +16,37 @@ export default function OrderPage() {
         details: ''
     });
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const message = `Halo Inhilcargo, saya ingin pesan angkutan.%0A%0A*Nama*: ${formData.name}%0A*No HP*: ${formData.phone}%0A*Armada*: ${formData.fleet === 'pickup' ? 'PICKUP' : 'VIAR (Roda 3)'}%0A*Rute*: ${formData.route}%0A*Tenaga Kerja*: ${formData.labor}%0A*Detail Barang*: ${formData.details}%0A%0AMohon info ketersediaan dan harga fix-nya. Terima kasih.`;
+    const [isLoading, setIsLoading] = useState(false);
 
-        window.open(`https://wa.me/6285187715318?text=${message}`, '_blank');
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setIsLoading(true);
+
+        try {
+            const response = await fetch('/api/send-order', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData),
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                alert('Pesanan berhasil dikirim! Admin kami akan segera menghubungi Anda.');
+                // Create a clean reset while keeping some preferences if desired, or reset all.
+                // Resetting details only for now to make it easy to re-order if needed, or full reset:
+                setFormData(prev => ({ ...prev, details: '' }));
+            } else {
+                alert('Gagal mengirim pesanan: ' + (result.message || 'Unknown error'));
+            }
+        } catch (error) {
+            console.error('Submission error:', error);
+            alert('Terjadi kesalahan jaringan. Silakan coba lagi.');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const currentRoutes = PRICING_DATA[formData.fleet].routes;
@@ -129,8 +155,19 @@ export default function OrderPage() {
                                 />
                             </div>
 
-                            <button type="submit" className="btn btn-solid submit-btn">
-                                <Send size={18} /> Pesan via WhatsApp
+                            <button
+                                type="submit"
+                                className="btn btn-solid submit-btn"
+                                disabled={isLoading}
+                                style={{ opacity: isLoading ? 0.7 : 1, cursor: isLoading ? 'not-allowed' : 'pointer' }}
+                            >
+                                {isLoading ? (
+                                    'Mengirim...'
+                                ) : (
+                                    <>
+                                        <Send size={18} /> Kirim Pesanan Sekarang
+                                    </>
+                                )}
                             </button>
                         </form>
                     </div>
